@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel Route Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    /* Soft, rounded theme: full-screen map with a floating glass panel. */
+    :root {
+      --ink: #16302f; --muted: #5f7270; --line: rgba(15, 23, 42, .08); --bg: #f3f6e8; --panel: rgba(255, 255, 255, .92);
+      --blue: #35858E; --blue-2: #2a6b73; --blue-soft: #E6EEC9; --amber: #7DA78C; --amber-2: #5e8f6f; --olive: #C2D099;
+      --green: #7DA78C; --red: #1f4f55; --r-xl: 28px; --r-lg: 20px; --r-md: 16px;
+      --shadow: 0 20px 50px -12px rgba(15, 23, 42, .25), 0 4px 14px rgba(15, 23, 42, .06);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); overflow: hidden; }
+    #map { position: fixed; inset: 0; background: #e6ebd9; }
+    aside { position: fixed; top: 16px; left: 16px; bottom: 16px; width: 410px; z-index: 1000; display: flex; flex-direction: column;
+      background: var(--panel); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      border: 1px solid rgba(255, 255, 255, .7); border-radius: var(--r-xl); box-shadow: var(--shadow); overflow: hidden; }
+    .head { padding: 22px 22px 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .logo { width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(135deg, var(--blue), var(--blue-2)); display: grid; place-items: center; box-shadow: 0 8px 18px -6px rgba(53, 133, 142, .6); }
+    .brand h1 { font-size: 17px; margin: 0; letter-spacing: -.015em; }
+    .brand p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+    .fields { position: relative; display: grid; gap: 10px; }
+    .field { display: flex; align-items: center; gap: 12px; border: 1.5px solid transparent; border-radius: 999px; padding: 0 18px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .06), inset 0 0 0 1px var(--line); transition: border-color .2s, box-shadow .2s; }
+    .field:focus-within { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(53, 133, 142, .14); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent); }
+    .field input { flex: 1; border: 0; background: transparent; padding: 13px 40px 13px 0; font: inherit; font-size: 15px; color: var(--ink); outline: none; }
+    .swap { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--blue-soft); cursor: pointer; display: grid; place-items: center; color: var(--blue); transition: transform .25s, background .2s; }
+    .swap:hover { background: #d9e4b4; transform: translateY(-50%) rotate(180deg); }
+
+    details { margin-top: 12px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 500; list-style: none; user-select: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; transition: background .2s; }
+    summary:hover { background: rgba(15, 23, 42, .05); }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .2s; }
+    details[open] summary::before { transform: rotate(45deg); }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .opts label { font-size: 12px; color: var(--muted); display: grid; gap: 6px; padding-left: 4px; }
+    .opts input { border: 0; border-radius: 14px; padding: 10px 14px; font: inherit; font-size: 15px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); outline: none; }
+    .opts input:focus { box-shadow: inset 0 0 0 1.5px var(--blue), 0 0 0 4px rgba(53, 133, 142, .14); }
+
+    .go { margin-top: 14px; width: 100%; height: 50px; border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--blue), var(--blue-2)); color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 12px 24px -10px rgba(53, 133, 142, .7); transition: transform .15s, box-shadow .2s, filter .2s; }
+    .go:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 16px 28px -10px rgba(53, 133, 142, .75); }
+    .go:active { transform: translateY(0); } .go:disabled { opacity: .75; cursor: wait; transform: none; }
+    .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+    .go:disabled .spin { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .body { overflow-y: auto; padding: 4px 22px 24px; flex: 1; min-height: 0; scrollbar-width: thin; }
+    .hero { position: relative; overflow: hidden; background: linear-gradient(140deg, #1f4f55 0%, #35858E 55%, #7DA78C 100%); color: #fff; border-radius: var(--r-lg); padding: 20px; box-shadow: 0 16px 30px -14px rgba(31, 79, 85, .6); }
+    .hero::after { content: ""; position: absolute; right: -40px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 70%); }
+    .hero .label { font-size: 12.5px; opacity: .8; }
+    .hero .big { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 2px 0 14px; font-variant-numeric: tabular-nums; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: relative; z-index: 1; }
+    .kpi { background: rgba(255,255,255,.13); border-radius: 14px; padding: 9px 12px; }
+    .kpi b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kpi span { font-size: 11.5px; opacity: .78; }
+    .note { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--blue-soft); color: #2a5a4a; font-size: 12.5px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+    .chip { font-size: 11.5px; padding: 4px 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); white-space: nowrap; }
+
+    h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 22px 0 10px 4px; }
+    .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+    .timeline::before { content: ""; position: absolute; left: 16px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: repeating-linear-gradient(to bottom, #c9d6b2 0 6px, transparent 6px 11px); }
+    .tl { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 6px 0; }
+    .pin { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; z-index: 1; border: 3px solid #fff; box-shadow: 0 4px 10px -2px rgba(15, 23, 42, .25); }
+    .card { border-radius: var(--r-md); padding: 12px 14px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .05), inset 0 0 0 1px var(--line); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -10px rgba(15, 23, 42, .25), inset 0 0 0 1px var(--line); }
+    .card.active { box-shadow: 0 10px 24px -10px rgba(94, 143, 111, .5), inset 0 0 0 2px var(--amber); }
+    .card .t { font-weight: 600; font-size: 13.5px; }
+    .card .s { color: var(--muted); font-size: 12.5px; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; font-variant-numeric: tabular-nums; gap: 8px; }
+    .row .cost { font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .gauge { height: 8px; border-radius: 999px; background: #eef2df; margin-top: 10px; overflow: hidden; display: flex; }
+    .gauge i { display: block; height: 100%; }
+    .gauge i:first-child { border-radius: 999px 0 0 999px; }
+    .gauge i:last-child { border-radius: 0 999px 999px 0; }
+    .end .card { cursor: default; background: rgba(255,255,255,.6); }
+    .end .card:hover { transform: none; box-shadow: inset 0 0 0 1px var(--line); }
+    .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+    .error { padding: 14px 16px; border-radius: var(--r-md); background: #fff1f2; color: #9f1239; box-shadow: inset 0 0 0 1px #fecdd3; }
+
+    .mk.fuel { color: #16302f; }
+    .mk { display: grid; place-items: center; border-radius: 50%; color: #fff; font: 700 12px Inter, sans-serif; border: 3px solid #fff; box-shadow: 0 6px 14px -4px rgba(15, 23, 42, .45); transition: transform .2s; }
+    .mk:hover { transform: scale(1.12); }
+    .leaflet-popup-content-wrapper { border-radius: 18px; box-shadow: var(--shadow); }
+    .leaflet-popup-tip { box-shadow: none; }
+    .leaflet-popup-content { font: 13px/1.5 Inter, sans-serif; margin: 14px 18px; }
+    .leaflet-container a.leaflet-popup-close-button { top: 6px; right: 8px; }
+    .leaflet-bar { border: 0 !important; border-radius: 16px !important; overflow: hidden; box-shadow: var(--shadow) !important; }
+    .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; border-bottom-color: var(--line) !important; }
+    .leaflet-top.leaflet-right { top: 6px; right: 6px; }
+    .leaflet-control-attribution { border-radius: 10px 0 0 0; background: rgba(255,255,255,.8) !important; }
+    .legend { background: var(--panel); backdrop-filter: blur(12px); padding: 10px 14px; border-radius: 16px; box-shadow: var(--shadow); font: 12px Inter, sans-serif; display: grid; gap: 5px; }
+    .legend span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+
+    @media (max-width: 860px) {
+      body { overflow: auto; background: var(--bg); }
+      #map { position: relative; height: 50vh; border-radius: 0 0 var(--r-xl) var(--r-xl); }
+      aside { position: relative; top: auto; left: auto; bottom: auto; width: auto; margin: -28px 12px 16px; }
+      .legend, .leaflet-control-attribution { display: none; }
+      .body { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<aside>
+  <div class="head">
+    <div class="brand">
+      <div class="logo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17"/><path d="M2 22h14"/><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M6 8h6"/></svg>
+      </div>
+      <div><h1>Fuel Route Planner</h1><p>Cheapest fuel stops across the USA</p></div>
+    </div>
+    <form id="f" autocomplete="off">
+      <div class="fields">
+        <div class="field"><span class="dot" style="background:var(--green);color:var(--green)"></span><input id="start" value="{{ start }}" placeholder="Start: city, ZIP or lat,lon" required aria-label="Start"></div>
+        <div class="field"><span class="dot" style="background:var(--red);color:var(--red)"></span><input id="finish" value="{{ finish }}" placeholder="Destination" required aria-label="Finish"></div>
+        <button type="button" class="swap" id="swap" title="Swap start and finish" aria-label="Swap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+        </button>
+      </div>
+      <details>
+        <summary>Trip options</summary>
+        <div class="opts">
+          <label>Starting tank (%)<input id="fuel" type="number" min="0" max="100" step="5" value="100"></label>
+          <label>Cost per stop ($)<input id="penalty" type="number" min="0" max="1000" step="1" value="10"></label>
+        </div>
+      </details>
+      <button class="go" id="go" type="submit"><span class="spin"></span><span id="goText">Plan route</span></button>
+    </form>
+  </div>
+  <div class="body" id="out"><div class="empty">Enter a start and destination to plan a trip.</div></div>
+</aside>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = n => '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const num = (n, d = 0) => Number(n).toLocaleString('en-US', {maximumFractionDigits: d});
+  const TANK = 50;
+
+  const map = L.map('map', {zoomControl: false}).setView([39.5, -98.35], 4);
+  L.control.zoom({position: 'topright'}).addTo(map);
+  // Esri basemap: free and keyless for apps like this (OSM's own servers block them, CARTO now wants a key).
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const esriAttr = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; OpenStreetMap contributors';
+  L.tileLayer(ESRI + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom: 16, attribution: esriAttr}).addTo(map);
+  L.tileLayer(ESRI + 'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxZoom: 16, pane: 'shadowPane'}).addTo(map);
+
+  const legend = L.control({position: 'bottomright'});
+  legend.onAdd = () => {
+    const d = L.DomUtil.create('div', 'legend');
+    d.innerHTML = '<div><span style="background:#7DA78C"></span>Start</div><div><span style="background:#C2D099;box-shadow:inset 0 0 0 2px #7DA78C"></span>Fuel stop</div><div><span style="background:#1f4f55"></span>Destination</div>';
+    return d;
+  };
+  legend.addTo(map);
+
+  let group = null, markers = [];
+  const icon = (html, color, size) => L.divIcon({
+    className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    html: `<div class="mk${color.includes('C2D099') ? ' fuel' : ''}" style="width:${size}px;height:${size}px;background:${color}">${html}</div>`
+  });
+
+  async function plan(e) {
+    if (e) e.preventDefault();
+    const out = $('out'), btn = $('go');
+    btn.disabled = true; $('goText').textContent = 'Planning route…';
+    const qs = new URLSearchParams({start: $('start').value, finish: $('finish').value});
+    history.replaceState(null, '', '?' + qs);
+    qs.set('start_fuel_percent', $('fuel').value || 100);
+    qs.set('stop_penalty', $('penalty').value || 0);
+    try {
+      const res = await fetch('/api/route/?' + qs);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || Object.values(data).flat().join(' ') || 'Request failed');
+      render(data);
+    } catch (err) {
+      out.innerHTML = `<div class="error"><b>Couldn't plan this trip.</b><br>${esc(err.message)}</div>`;
+    } finally {
+      btn.disabled = false; $('goText').textContent = 'Plan route';
+    }
+  }
+
+  function render(d) {
+    if (group) group.remove();
+    markers = [];
+    const line = d.map.features.find(f => f.properties.kind === 'route');
+    const latlngs = line.geometry.coordinates.map(([x, y]) => [y, x]);
+    group = L.featureGroup().addTo(map);
+    L.polyline(latlngs, {color: '#35858E', weight: 12, opacity: .14, lineCap: 'round', lineJoin: 'round'}).addTo(group);
+    L.polyline(latlngs, {color: '#35858E', weight: 5, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.5}).addTo(group);
+
+    L.marker([d.start.lat, d.start.lon], {icon: icon('A', '#7DA78C', 30)}).addTo(group)
+      .bindPopup(`<b>Start</b><br>${esc(d.start.label)}`);
+    L.marker([d.finish.lat, d.finish.lon], {icon: icon('B', '#1f4f55', 30)}).addTo(group)
+      .bindPopup(`<b>Destination</b><br>${esc(d.finish.label)}`);
+    d.fuel_stops.forEach((s, i) => {
+      const m = L.marker([s.lat, s.lon], {icon: icon(s.stop, 'linear-gradient(135deg,#C2D099,#7DA78C)', 32), zIndexOffset: 500}).addTo(group)
+        .bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.city)}, ${esc(s.state)} · mile ${num(s.route_mile)}<br>${money(s.price_per_gallon)}/gal × ${s.gallons} gal = <b>${money(s.cost)}</b>`);
+      m.on('click', () => highlight(i));
+      markers.push(m);
+    });
+    const wide = window.innerWidth > 860;
+    map.fitBounds(group.getBounds(), {paddingTopLeft: [wide ? 450 : 30, 40], paddingBottomRight: [40, 40]});
+
+    const s = d.summary, m = d.meta, a = m.assumptions;
+    const cheap = s.cheapest_possible;
+    let note = '';
+    if (cheap && cheap.fuel_stops > s.fuel_stops) {
+      note = `<div class="note">The cheapest possible plan costs ${money(cheap.total_fuel_cost)} but needs ${cheap.fuel_stops} stops. This plan saves ${cheap.fuel_stops - s.fuel_stops} stops for ${money(s.total_fuel_cost - cheap.total_fuel_cost)} more.</div>`;
+    } else if (s.savings_vs_average_price > 0) {
+      note = `<div class="note">${money(s.savings_vs_average_price)} cheaper than paying the average price along this route.</div>`;
+    }
+
+    let html = `
+      <div class="hero">
+        <div class="label">Total fuel cost</div>
+        <div class="big">${money(s.total_fuel_cost)}</div>
+        <div class="kpis">
+          <div class="kpi"><b>${num(s.distance_miles)} mi</b><span>distance</span></div>
+          <div class="kpi"><b>${s.fuel_stops}</b><span>fuel stops</span></div>
+          <div class="kpi"><b>${num(s.duration_hours, 1)} h</b><span>driving</span></div>
+        </div>
+      </div>
+      ${note}
+      <div class="meta">
+        <span class="chip">${num(s.gallons_purchased, 1)} gal bought</span>
+        <span class="chip">${m.routing_api_calls} routing API call${m.routing_api_calls === 1 ? '' : 's'}</span>
+        <span class="chip">${num(m.timings_ms.total)} ms</span>
+        <span class="chip">${m.stations_considered} stations near route</span>
+      </div>
+      <h2>Itinerary</h2>
+      <ol class="timeline">
+        <li class="tl end"><div class="pin" style="background:var(--green)">A</div>
+          <div class="card"><div class="t">${esc(d.start.label)}</div><div class="s">Depart with ${a.start_fuel_percent}% tank · mile 0</div></div></li>`;
+
+    d.fuel_stops.forEach((st, i) => {
+      const before = st.fuel_on_arrival_gallons / TANK * 100, added = st.gallons / TANK * 100;
+      html += `<li class="tl"><div class="pin" style="background:linear-gradient(135deg,var(--amber),var(--amber-2))">${st.stop}</div>
+        <div class="card" data-i="${i}">
+          <div class="t">${esc(st.name)}</div>
+          <div class="s">${esc(st.city)}, ${esc(st.state)} · mile ${num(st.route_mile)}</div>
+          <div class="row"><span class="s">${money(st.price_per_gallon)}/gal × ${st.gallons} gal</span><span class="cost">${money(st.cost)}</span></div>
+          <div class="gauge" title="Tank: ${num(st.fuel_on_arrival_gallons, 1)} gal on arrival + ${num(st.gallons, 1)} gal bought">
+            <i style="width:${before}%;background:var(--olive)"></i><i style="width:${added}%;background:linear-gradient(90deg,var(--amber),var(--amber-2))"></i>
+          </div>
+        </div></li>`;
+    });
+    if (!d.fuel_stops.length) {
+      html += `<li class="tl"><div class="pin" style="background:#94a3b8">✓</div><div class="card end"><div class="t">No fuel stop needed</div><div class="s">The trip fits in the starting tank.</div></div></li>`;
+    }
+    html += `<li class="tl end"><div class="pin" style="background:var(--red)">B</div>
+          <div class="card"><div class="t">${esc(d.finish.label)}</div><div class="s">Arrive · mile ${num(s.distance_miles)}</div></div></li>
+      </ol>`;
+    $('out').innerHTML = html;
+    $('out').querySelectorAll('.card[data-i]').forEach(c => c.addEventListener('click', () => {
+      const i = +c.dataset.i;
+      highlight(i);
+      map.flyTo(markers[i].getLatLng(), 9, {duration: .9});
+      markers[i].openPopup();
+    }));
+  }
+
+  function highlight(i) {
+    document.querySelectorAll('.card[data-i]').forEach(c => c.classList.toggle('active', +c.dataset.i === i));
+    const el = document.querySelector(`.card[data-i="${i}"]`);
+    if (el) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+
+  $('swap').addEventListener('click', () => { [$('start').value, $('finish').value] = [$('finish').value, $('start').value]; });
+  $('f').addEventListener('submit', plan);
+  plan();
+}
+</script>
+</body>
+</html>
