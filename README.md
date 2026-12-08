@@ -6,7 +6,8 @@ A Django REST API that takes a start and finish location in the USA and returns:
 - the most cost-effective places to refuel, for a truck with a **500-mile range**,
 - the **total money spent on fuel** at **10 miles per gallon**.
 
-![Fuel Route Planner: New York to Los Angeles, 6 fuel stops, $700.89](docs/screenshot.jpg)
+<img width="853" height="449" alt="image" src="https://github.com/user-attachments/assets/b58666ae-2ffa-42a2-a488-daafbf82935c" />
+
 
 Fuel prices come from the provided OPIS file (`data/fuel-prices-for-be-assessment.csv`).
 Routing uses the free, keyless [OSRM](https://project-osrm.org/) API, and **each request makes at most one routing call** (zero when the route is cached).
