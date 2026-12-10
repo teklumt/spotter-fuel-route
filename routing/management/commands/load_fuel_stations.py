@@ -37,7 +37,7 @@ class Command(BaseCommand):
                 rows += 1
                 state = (row.get("State") or "").strip().upper()
                 if state not in STATE_NAMES:
-                    skipped_foreign += 1  # Canadian provinces etc. The task is USA only.
+                    skipped_foreign += 1  # e.g. Canadian provinces
                     continue
                 try:
                     opis_id = int(row["OPIS Truckstop ID"])

@@ -1,8 +1,4 @@
-"""In-memory spatial index of every truck stop, built once per process.
-
-Finding the stations along a 2,800-mile route is a single KD-tree query
-(sub-10 ms) instead of thousands of database or API lookups.
-"""
+"""In-memory KD-tree of all truck stops, built once per process."""
 import threading
 from dataclasses import dataclass
 

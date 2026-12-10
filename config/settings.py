@@ -82,7 +82,6 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
-# --- Fuel route planner -------------------------------------------------------
 FUEL_ROUTE = {
     # Free, keyless OSRM demo server. Point this at your own OSRM for production.
     "OSRM_URL": env("OSRM_URL", "https://router.project-osrm.org"),

@@ -16,7 +16,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from routing.text import STATE_NAMES, normalize_place, to_state_abbr
+from routing.text import normalize_place, to_state_abbr
 
 logger = logging.getLogger(__name__)
 
@@ -169,5 +169,3 @@ def geocode(text: str) -> Location:
         raise GeocodingError(f"'{text}' resolves to a point outside the USA.")
     return loc
 
-
-__all__ = ["Location", "GeocodingError", "geocode", "lookup_place", "in_usa", "STATE_NAMES"]

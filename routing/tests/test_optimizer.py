@@ -140,5 +140,5 @@ class StopPenaltyTests(SimpleTestCase):
                 self.assertIsNone(expected)
                 continue
             got = self.objective(plan, penalty)
-            # Fuel is discretised to 0.1 gal inside the DP, so allow a few cents of slack.
+            # The DP works on a 0.05 gal grid, so allow a few cents of slack.
             self.assertLessEqual(got, expected + 0.25, (stations, total, start_fuel, penalty))
