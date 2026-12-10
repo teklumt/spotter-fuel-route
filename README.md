@@ -2,7 +2,7 @@
 
 Django API that takes a start and finish location in the USA and returns the route, the most cost-effective fuel stops for a truck with a 500-mile range, and the total fuel cost at 10 MPG.
 
-![Fuel Route Planner](docs/screenshot.jpg)
+<img width="853" height="449" alt="Fuel Route Planner" src="https://github.com/user-attachments/assets/b58666ae-2ffa-42a2-a488-daafbf82935c" />
 
 Fuel prices come from the provided CSV. Routing uses the free [OSRM](https://project-osrm.org/) API, called once per trip.
 
