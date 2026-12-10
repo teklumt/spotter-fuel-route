@@ -173,7 +173,7 @@
       }
     },
     {
-      "name": "7. Error: start outside the USA (Paris)",
+      "name": "7. Error: start outside the USA (Toronto, ON)",
       "request": {
         "method": "POST",
         "header": [

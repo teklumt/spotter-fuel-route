@@ -25,6 +25,14 @@ DATA_DIR = settings.BASE_DIR / "data"
 _LATLON_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 _ZIP_RE = re.compile(r"\b(\d{5})(?:-\d{4})?\s*$")
 
+# Regions that are clearly not in the USA (Canadian provinces, Mexico, other countries).
+_FOREIGN_REGIONS = {
+    "on", "ontario", "qc", "quebec", "bc", "british columbia", "ab", "alberta", "mb", "manitoba",
+    "sk", "saskatchewan", "ns", "nova scotia", "nb", "new brunswick", "nl", "newfoundland",
+    "pe", "prince edward island", "yt", "yukon", "nt", "nu", "nunavut",
+    "canada", "mexico", "méxico", "uk", "united kingdom", "england", "france", "germany",
+}
+
 # Rough bounding boxes: contiguous US, Alaska, Hawaii.
 _US_BOXES = [
     (24.0, 49.6, -125.0, -66.5),
@@ -130,7 +138,9 @@ def _nominatim(text: str):
     try:
         resp = requests.get(
             f'{cfg["NOMINATIM_URL"]}/search',
-            params={"q": text, "format": "jsonv2", "limit": 1, "countrycodes": "us"},
+            # No country filter on purpose: "Toronto, ON" must resolve to Canada (and be
+            # rejected), not to a "Toronto Court" somewhere in the US.
+            params={"q": text, "format": "jsonv2", "limit": 1, "addressdetails": 1},
             headers={"User-Agent": cfg["USER_AGENT"]},
             timeout=cfg["OSRM_TIMEOUT"],
         )
@@ -142,6 +152,8 @@ def _nominatim(text: str):
     if not results:
         return None
     r = results[0]
+    if (r.get("address") or {}).get("country_code", "us") != "us":
+        raise GeocodingError(f"'{text}' is outside the USA.")
     return Location(text, r.get("display_name", text), float(r["lat"]), float(r["lon"]), "nominatim")
 
 
@@ -150,7 +162,11 @@ def geocode(text: str) -> Location:
     if not text:
         raise GeocodingError("Location is empty.")
 
-    key = "geocode:v1:" + hashlib.sha1(text.lower().encode()).hexdigest()
+    parts = [p.strip().lower() for p in text.split(",")]
+    if len(parts) > 1 and parts[-1] in _FOREIGN_REGIONS:
+        raise GeocodingError(f"'{text}' is outside the USA.")
+
+    key = "geocode:v2:" + hashlib.sha1(text.lower().encode()).hexdigest()
     loc = cache.get(key)
     if loc is None:
         loc = None
